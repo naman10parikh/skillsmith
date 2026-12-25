@@ -3,12 +3,15 @@
 // checks run in four places: the CLI, the MCP server and the hook are held to one verdict here, so
 // the agreement cases fail the moment one copy drifts; the fourth runs inside an E2B microVM
 // (`sandbox-run`) and needs a key, so it is proven by a live run instead.
-import { describe, it, expect, beforeAll, afterAll, type RunnerTask } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, type RunnerTask } from "vitest";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// Each test blocks this worker while it runs the CLI. Without a pause between tests, vitest gives up on the worker on a busy machine.
+afterEach(() => new Promise((done) => setTimeout(done, 10)));
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const CLI = join(ROOT, "dist/index.js");

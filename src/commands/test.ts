@@ -14,18 +14,22 @@ interface TestResult {
   message: string;
 }
 
+// A fenced code block (it may open on a list line), up to its closing fence or the end of the file: a "#" line in it is not a heading.
+const CODE_BLOCK =
+  /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*\r?$|(?![\s\S]))/gm;
+
 const REQUIRED_SECTIONS = [
   { pattern: /^#\s+.+/m, name: "Title (H1 heading)" },
-  { pattern: /##\s*(When|Trigger)/im, name: "Trigger section" },
+  { pattern: /^ {0,3}##+\s*(When|Trigger)/im, name: "Trigger section" },
   {
-    pattern: /##\s*(Steps|How|Process|Action)/im,
+    pattern: /^ {0,3}##+\s*(Steps|How|Process|Action)/im,
     name: "Steps/Action section",
   },
 ];
 
 const RECOMMENDED_SECTIONS = [
-  { pattern: /##\s*(Example|Usage)/im, name: "Example/Usage section" },
-  { pattern: /##\s*(Output|Result|Format)/im, name: "Output format section" },
+  { pattern: /^ {0,3}##+\s*(Example|Usage)/im, name: "Example/Usage section" },
+  { pattern: /^ {0,3}##+\s*(Output|Result|Format)/im, name: "Output format section" },
 ];
 
 export async function testCommand(
@@ -72,7 +76,9 @@ export async function testCommand(
   }
 
   const content = await readFile(skillMdPath, "utf-8");
-  const lines = content.split("\n");
+  // the marker keeps a section that holds only code from looking empty
+  const prose = content.replace(CODE_BLOCK, "(code block)");
+  const lines = prose.split("\n");
   const wordCount = content.split(/\s+/).length;
 
   // 2. Check file size (token efficiency)
@@ -91,8 +97,8 @@ export async function testCommand(
   const hasFrontmatter =
     !!frontmatter &&
     // the value sits on the same line or is indented below, so an empty key never borrows the next one
-    /^name:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(frontmatter[1]) &&
-    /^description:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(frontmatter[1]);
+    /^name:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(frontmatter[1]) &&
+    /^description:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(frontmatter[1]);
   results.push({
     name: "Has frontmatter (name, description)",
     passed: hasFrontmatter,
@@ -104,7 +110,7 @@ export async function testCommand(
 
   // 3. Check required sections
   for (const section of REQUIRED_SECTIONS) {
-    const found = section.pattern.test(content);
+    const found = section.pattern.test(prose);
     results.push({
       name: `Has ${section.name}`,
       passed: found,
@@ -115,7 +121,7 @@ export async function testCommand(
 
   // 4. Check recommended sections
   for (const section of RECOMMENDED_SECTIONS) {
-    const found = section.pattern.test(content);
+    const found = section.pattern.test(prose);
     results.push({
       name: `Has ${section.name}`,
       passed: found,
@@ -130,7 +136,11 @@ export async function testCommand(
   const emptyHeadings = lines.filter((line, i) => {
     if (!/^#{1,3}\s/.test(line)) return false;
     const nextLine = lines.slice(i + 1).find((l) => l.trim())?.trim(); // skip blank lines
-    return !nextLine || /^#{1,3}\s/.test(nextLine);
+    if (!nextLine) return true;
+    if (!/^#{1,3}\s/.test(nextLine)) return false;
+    // a deeper heading is the section's own content; the title still needs a line of text
+    const level = line.search(/[^#]/);
+    return level === 1 || nextLine.search(/[^#]/) <= level;
   });
   results.push({
     name: "No empty sections",
@@ -157,7 +167,12 @@ export async function testCommand(
   }
 
   // 7. Check for no hardcoded paths
-  const hardcodedPaths = /\/(Users|home|var|tmp)\/[a-zA-Z]/g.test(content);
+  // a web address, or a relative path (./tmp/x, src/home/x), is not a path from one machine
+  const localText = content.replace(
+    /https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:[\w@.-]+\/)*/g,
+    "",
+  );
+  const hardcodedPaths = /\/(Users|home|var|tmp)\/[a-zA-Z]/g.test(localText);
   results.push({
     name: "No hardcoded paths",
     passed: !hardcodedPaths,

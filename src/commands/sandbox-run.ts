@@ -35,12 +35,14 @@ interface SandboxCheck {
  */
 const CHECK_SCRIPT = [
   `F=/home/user/skill/SKILL.md`,
-  `awk '{sub(/\\r$/,"")} NR==1{if($0!="---")exit 1;next} $0=="---"{c=1;exit} /^name:[[:space:]]*[^[:space:]]/{n=1} /^description:[[:space:]]*[^[:space:]]/{d=1} END{exit !(c&&n&&d)}' "$F" && echo 'frontmatter|pass|name and description found' || echo 'frontmatter|fail|missing name or description frontmatter'`,
-  `grep -Eq '^# ' "$F" && echo 'title|pass|H1 title found' || echo 'title|fail|missing H1 title'`,
-  `grep -Eiq '^##[[:space:]]*(When|Trigger)' "$F" && echo 'trigger|pass|trigger section found' || echo 'trigger|fail|missing trigger section'`,
-  `grep -Eiq '^##[[:space:]]*(Steps|How|Process|Action)' "$F" && echo 'steps|pass|steps section found' || echo 'steps|fail|missing steps section'`,
+  // P is the text without its fenced code blocks (one may open on a list line): a "#" line in one is not a heading
+  `P=$(awk '{l=$0;sub(/\\r$/,"",l);sub(/^[ \\t]+/,"",l)} f{if(substr(l,1,length(f))==f && l ~ /^[\`~]+[ \\t]*$/)f="";next} {sub(/^(([-*+]|[0-9]+[.)])[ \\t]+)+/,"",l)} match(l,/^(\`\`\`+|~~~+)/) && substr(l,RLENGTH+1) !~ /\`/{f=substr(l,1,RLENGTH);next} {print}' "$F")`,
+  `awk '{sub(/\\r$/,"")} NR==1{if($0!="---")exit 1;next} $0=="---"{c=1;exit} p&&/^[[:space:]]+[^[:space:]]/{if(p=="n")n=1;else d=1} {p=""} /^name:[[:space:]]*$/{p="n"} /^description:[[:space:]]*$/{p="d"} /^name:[[:space:]]*[^[:space:]]/ && !/^name:[[:space:]]*(""|'\\'''\\'')[[:space:]]*$/{n=1} /^description:[[:space:]]*[^[:space:]]/ && !/^description:[[:space:]]*(""|'\\'''\\'')[[:space:]]*$/{d=1} END{exit !(c&&n&&d)}' "$F" && echo 'frontmatter|pass|name and description found' || echo 'frontmatter|fail|missing name or description frontmatter'`,
+  `printf '%s\\n' "$P" | grep -Eq '^# ' && echo 'title|pass|H1 title found' || echo 'title|fail|missing H1 title'`,
+  `printf '%s\\n' "$P" | grep -Eiq '^##+[[:space:]]*(When|Trigger)' && echo 'trigger|pass|trigger section found' || echo 'trigger|fail|missing trigger section'`,
+  `printf '%s\\n' "$P" | grep -Eiq '^##+[[:space:]]*(Steps|How|Process|Action)' && echo 'steps|pass|steps section found' || echo 'steps|fail|missing steps section'`,
   `W=$(wc -w < "$F" | tr -d ' '); if [ "$W" -le 2000 ]; then echo "tokens|pass|$W words"; else echo "tokens|fail|$W words (target <2000)"; fi`,
-  `if grep -Eq '/(Users|home|var|tmp)/[a-zA-Z]' "$F"; then echo 'paths|fail|hardcoded absolute paths found'; else echo 'paths|pass|no hardcoded paths'; fi`,
+  `if ! U=$(sed -E 's#https?://[^][:space:])"\`<>,|]+##g; s#(^|[^[:alnum:]_@./~$-])[[:alnum:]_@.][[:alnum:]_@.-]*/([[:alnum:]_@.-]+/)*#\\1#g' "$F") || printf '%s\\n' "$U" | grep -Eq '/(Users|home|var|tmp)/[a-zA-Z]'; then echo 'paths|fail|hardcoded absolute paths found'; else echo 'paths|pass|no hardcoded paths'; fi`,
 ].join("\n");
 
 export async function sandboxRunCommand(

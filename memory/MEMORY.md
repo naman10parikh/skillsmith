@@ -14,7 +14,7 @@
 
 ## Key Patterns
 
-- **Skill spec validation** lives in `src/commands/test.ts`: required sections (title/trigger/steps), token efficiency (< 2,000 words), no empty sections, no hardcoded absolute paths, consistent naming. Edits there must keep `tests/test-command.test.ts` green.
+- **Skill spec validation** lives in `src/commands/test.ts`: required sections (title/trigger/steps), token efficiency (< 2,000 words), no empty sections, no hardcoded absolute paths, consistent naming. Edits there must pass `pnpm build && pnpm eval`; `tests/test-command.test.ts` repeats the rules inline and does not import the validator.
 
 ## Technology Choices
 
@@ -31,7 +31,7 @@
 
 ## Operating Model
 
-- Co-founder mode: act, don't ask; test as a user; self-improve every session; one source of truth per topic. Inherited `.claude/rules/*.md` glob-load every session.
+- Co-founder mode: act, don't ask; test as a user; self-improve every session; one source of truth per topic. `.claude/rules/core.md` loads in every chat; the other rules load only for files that match their `paths:`.
 
 ## Topic Files Index
 

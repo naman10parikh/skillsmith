@@ -13,7 +13,7 @@
   },
   "selection": "performance",
   "eval": {
-    "rubric": "eval/golden.eval.ts (23 binary golden cases: the validator on ten fixtures, the CLI, MCP server and plugin hook agreeing, install, the run log, memory search, the sandbox guard) and tests/ (25 unit tests), run by pnpm test and pnpm eval",
+    "rubric": "eval/golden.eval.ts (binary golden cases: the validator on ten fixtures, the CLI, MCP server and plugin hook agreeing, install, the run log, memory search, the sandbox guard) and tests/ (25 unit tests), run by pnpm test and pnpm eval",
     "gate": "all tests and evals pass && evals_passed >= eval/baseline.json",
     "noSelfGrading": true
   },

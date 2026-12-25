@@ -3,7 +3,7 @@
 // checks run in four places: the CLI, the MCP server and the hook are held to one verdict here, so
 // the agreement cases fail the moment one copy drifts; the fourth runs inside an E2B microVM
 // (`sandbox-run`) and needs a key, so it is proven by a live run instead.
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, type RunnerTask } from "vitest";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -212,4 +212,12 @@ describe("the rest of the product", () => {
     }
     expect(readFileSync(join(ROOT, "README.md"), "utf8")).toContain(`built-in catalog of ${listed.length} starter skills`);
   });
+});
+
+// The baseline must equal the number of cases here, or a lost case would not count as a regression.
+// It is a hook, not a case, so it does not change the count it checks.
+afterAll((file) => {
+  const count = (t: RunnerTask): number => (t.type === "suite" ? t.tasks.reduce((n, c) => n + count(c), 0) : 1);
+  const { evals_passed } = JSON.parse(readFileSync(join(ROOT, "eval/baseline.json"), "utf8")) as { evals_passed: number };
+  expect(evals_passed, "evals_passed in eval/baseline.json must equal the number of golden cases").toBe(count(file as RunnerTask));
 });

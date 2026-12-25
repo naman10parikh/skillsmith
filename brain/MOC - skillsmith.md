@@ -16,7 +16,7 @@ Every doc and every top-level folder is reachable from here.
 ## Doc spine (root)
 
 - [[README]] — human / OSS front door: install + the five commands ([README.md](../README.md))
-- [[CLAUDE]] — agent operating brief + harness-component map ([CLAUDE.md](../CLAUDE.md))
+- [[CLAUDE]] — what Claude Code loads and needs here ([CLAUDE.md](../CLAUDE.md))
 - [[AGENTS]] — this repo's agent-orchestration conventions + dir map + commit grammar ([AGENTS.md](../AGENTS.md))
 - [[QUICKSTART]] — build/run commands inline ([QUICKSTART.md](../QUICKSTART.md))
 - [[CONTEXT]] — current state + what's next ([CONTEXT.md](../CONTEXT.md))
@@ -41,11 +41,11 @@ Every doc and every top-level folder is reachable from here.
 ## Product & code (folders)
 
 - `src/` — the shipped CLI (`index.ts` + `commands/` + `templates/`)
-- `tests/` — Vitest suites (18 tests)
-- `eval/` — eval harness for the CLI (to be layered in)
-- `scripts/` — inherited harness scripts (memory-search/compress, budget-manager, doc-health-check, auto-switch)
+- `tests/` — Vitest suites (25 tests)
+- `eval/` — 26 golden evals for the CLI, MCP server and hook
+- `scripts/` — `improve.mjs` (the self-improvement loop), plus scripts from the old harness that `.claude/settings.json` does not run (memory-search/compress, budget-manager, doc-health-check, auto-switch)
 - `hooks/` · `skills/` · `tools/` — skillsmith-specific lifecycle hooks, skills, and dev tools
-- `.claude/` — inherited Claude Code harness (rules · skills · hooks · commands · agents)
+- `.claude/` — Claude Code harness (rules · skills · hooks · agents)
 - `.github/` — CI (`workflows/ci.yml`)
 - `MAINTAINER-PROMPTS/` — raw maintainer directives
 
@@ -55,7 +55,7 @@ Every doc and every top-level folder is reachable from here.
 
 ## Operations
 
-- Build/test/run: [[QUICKSTART]]. CI: `.github/workflows/ci.yml`. Memory upkeep: `scripts/memory-compress.sh`.
+- Build/test/run: [[QUICKSTART]]. CI: `.github/workflows/ci.yml`.
 
 ## Decisions
 

@@ -22,11 +22,11 @@ API key; only `sandbox-run` needs `E2B_API_KEY`.
 | --- | --- |
 | `init [name] [-t basic\|advanced\|mcp] [-d dir]` | Scaffold a skill folder. Every template ships frontmatter and passes `test --strict`. |
 | `test [path] [--strict] [--json]` | Check a skill folder or `SKILL.md`. Exits 1 on an error (on a warning too with `--strict`), also with `--json`. |
-| `sandbox-run [path] [-t template] [--json]` | Run the same checks inside a fresh E2B microVM, so untrusted text is parsed off the host. Needs `E2B_API_KEY`. |
+| `sandbox-run [path] [-t template] [--json]` | Run six of the checks (frontmatter, title, trigger, steps, size, paths) on `SKILL.md` inside a fresh E2B microVM, so untrusted text is parsed off the host. It fails above 2,000 words, where `test` only warns up to 3,000. It does not judge intent. Needs `E2B_API_KEY`; each boot is a paid E2B action. |
 | `install <name> [-g] [--dir path]` | Write a starter skill from the built-in catalog into `.claude/skills/` (or `~/.claude/skills/` with `-g`). |
 | `list [-c category] [--json]` | Show the built-in catalog. |
 | `publish [path] [--dry-run]` | Validate a skill for sharing and print how to share it through GitHub. The shared registry is not live yet. |
-| `memory-search "<query>" [--json]` | BM25 search over Skillsmith's own knowledge (memory/, brain/, identity/, skills/, the top docs). |
+| `memory-search "<query>" [--json]` | BM25 search over Skillsmith's own knowledge (memory/, brain/, identity/, skills/, docs/, the top docs). Run it from a clone (`node dist/index.js memory-search "<query>"`): the package does not list those folders. |
 | `mcp` | Start the MCP server (same as the `skillsmith-mcp` bin). |
 | `--help`, `--version` | Help and version. |
 
@@ -46,9 +46,8 @@ API key; only `sandbox-run` needs `E2B_API_KEY`.
 
 **Sub-agents** (in `.claude/agents/`): `skill-reviewer` (judges whether an agent will find and follow
 a skill) and `skill-security-auditor` (hunts an untrusted skill for secrets access, exfiltration,
-destructive commands and hidden text), plus a general toolkit: `architect`, `code-reviewer`,
-`loop-auditor`, `performance-analyzer`, `research-agent`, `security-reviewer`, `test-writer`. They
-read and report; the parent edits.
+destructive commands and hidden text), plus two general ones: `performance-analyzer` and
+`security-reviewer`. They read and report; the parent edits.
 
 ## Where things live
 
@@ -62,7 +61,7 @@ read and report; the parent edits.
 | `hooks/check-skill.cjs`, `hooks/hooks.json` | The plugin hook: after a `SKILL.md` is written, it names anything that would stop an agent using it. |
 | `tests/`, `eval/` | 25 unit tests and 26 golden evals (including CLI, MCP and hook agreement). |
 | `identity/`, `memory/`, `brain/` | SOUL, BRAND, HEARTBEAT and MEMORY; long-term memory and append-only LEARNINGS; the Obsidian brain. |
-| `skills/`, `.claude/` | Skillsmith's own skills, and the maintainer harness (rules, agents, settings, general hooks). |
+| `skills/`, `.claude/` | Skillsmith's own skills, and the maintainer harness (rules, skills, agents, settings, general hooks). |
 | `.claude-plugin/`, `gemini-extension.json`, `.well-known/agent-card.json` | Claude Code plugin, Gemini CLI extension, A2A agent card. |
 | `dsip.json`, `scripts/improve.mjs`, `.github/workflows/` | The self-improvement contract, its loop, CI and the daily loop. |
 
@@ -77,19 +76,37 @@ node dist/index.js test skills/write-a-skill --strict
 ```
 
 Never claim a `src/` change works until `pnpm build && pnpm test && pnpm eval` are green and you have
-run the real command on a real skill.
+run the real command on a real skill. The unit tests do not import the validator: they repeat its
+rules inline, so they stay green when it breaks. Only `pnpm eval` proves a validator change, and it
+runs `dist/`, so build first.
+
+Users install straight from GitHub, so what is on `main` is what they get. After a push to `main`, wait for
+CI to pass, then run `npx -y -p github:naman10parikh/skillsmith skillsmith --help`. Pushing a `v*` tag makes a
+GitHub release.
 
 ## Editing rules
 
 - **One verdict everywhere.** The checks live in `src/commands/test.ts`, `src/mcp/server.ts`,
-  `hooks/check-skill.cjs` and the script inside `src/commands/sandbox-run.ts`. Change all four
-  together and add a fixture to `eval/golden.eval.ts` that failed before the change.
+  `hooks/check-skill.cjs` and the script inside `src/commands/sandbox-run.ts`. Change every copy that
+  has the check together (the hook and the sandbox script leave out the example, output and empty-section
+  warnings) and add a fixture to `eval/golden.eval.ts` that failed before the change. The evals compare
+  only the first three. For `sandbox-run`, do a live run with `E2B_API_KEY`, or say plainly that you did
+  not. When you add an eval, raise `evals_passed` in `eval/baseline.json` to the count that passed.
 - **Templates pass their own test.** Every `init` template must pass `test --strict`; golden cases
   E1 and E2 enforce it.
 - **No dead ends for agents.** A generated or installed skill never tells an agent to follow
   instructions from a source nobody controls, and never names a command the CLI does not have.
 - **Honest about the registry.** `publish` and `install` work against a built-in catalog until the
   shared registry exists. Do not describe it as live.
+
+## What not to do
+
+- Never install an untrusted skill without a full read of every file in it (the `vet-untrusted-skill` skill).
+  A `sandbox-run` pass is not enough: it checks the shape of `SKILL.md`, not what it tells an agent to do.
+- Never add a check that agents do not need, or drop one they do.
+- Never run `init`, `install` or `skillsmith_init` over a skill you want to keep: they overwrite its
+  `SKILL.md` without asking. In `skillsmith_init`, `dir` is the skill folder itself; in `init -d`, it is
+  the parent folder.
 
 ## Commit grammar
 
@@ -100,15 +117,15 @@ feat(company):  a repository-wide structural change
 fix: / docs: / refactor: / test: / chore:  conventional commits
 ```
 
+Before a push, read [CONTRIBUTING.md](./CONTRIBUTING.md): a person reviews every change before it is merged.
+
 ## Memory and brain
 
 - A new durable decision: one line in [memory/MEMORY.md](./memory/MEMORY.md) under the right header.
-- An error fixed: a root-cause entry in [memory/LEARNINGS.md](./memory/LEARNINGS.md), ending in a rule.
 - Anything worth finding later: link it from the [MOC](./brain/MOC%20-%20skillsmith.md).
 
-## What not to do
+## The harness
 
-- Never print, log or commit `E2B_API_KEY` or any other key.
-- Never install an untrusted skill without `sandbox-run` or a full read (the `vet-untrusted-skill` skill).
-- Never let the four copies of the checks drift apart.
-- Never add a check that agents do not need, or drop one they do.
+- `.claude/rules/core.md` holds the rules for every task. Agents that do not load it by themselves should
+  read it first. The other files in `.claude/rules/` apply to the paths each one names at its top.
+- Smaller models: to load `.claude/rules/steps/`, remove the whole `claudeMdExcludes` setting (three lines, and the comma before it) from `.claude/settings.json`, and keep the file valid JSON.

@@ -12,7 +12,7 @@ related: ["[[MOC - skillsmith]]", "[[ORG_MEMORY]]"]
 Every agent reads this before acting. "If it is recorded, it happened to the AI."
 
 skillsmith is a standalone, public, open-source TypeScript CLI for **creating, testing, and
-sharing Claude Code skills** — positioned as the npm-style registry for AI-agent skills. A
+sharing Claude Code skills** — positioned as the npm-style registry for AI-agent skills. That shared registry is not live yet: `install` and `list` read a built-in catalog. A
 skill is a `SKILL.md` markdown file that teaches Claude a new capability; the CLI gives authors
 a toolchain to scaffold one with best practices (`init`), validate it against the skill spec
 (`test`), and share it through a GitHub-based registry (`publish` / `install` / `list`). The

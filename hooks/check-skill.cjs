@@ -18,7 +18,8 @@ const path = require("path");
 function problems(content) {
   const found = [];
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
-  if (!fm || !/^name:\s*\S/m.test(fm[1]) || !/^description:\s*\S/m.test(fm[1])) {
+  // the value sits on the same line or is indented below, so an empty key never borrows the next one
+  if (!fm || !/^name:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(fm[1]) || !/^description:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(fm[1])) {
     found.push("frontmatter with name and description (agents use them to find the skill)");
   }
   if (!/^#\s+.+/m.test(content)) found.push("a title (an H1 heading)");

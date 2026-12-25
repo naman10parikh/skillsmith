@@ -89,7 +89,10 @@ export async function testCommand(
   // Agent Skills readers (Claude Code, Gemini CLI, Codex) find a skill by its frontmatter name and description.
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
   const hasFrontmatter =
-    !!frontmatter && /^name:\s*\S/m.test(frontmatter[1]) && /^description:\s*\S/m.test(frontmatter[1]);
+    !!frontmatter &&
+    // the value sits on the same line or is indented below, so an empty key never borrows the next one
+    /^name:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(frontmatter[1]) &&
+    /^description:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(frontmatter[1]);
   results.push({
     name: "Has frontmatter (name, description)",
     passed: hasFrontmatter,

@@ -14,7 +14,7 @@
 ## Patterns Discovered
 
 - A Claude Code skill is just a `SKILL.md` with a title, a trigger section, and steps — the validator rewards those three plus token efficiency (< 2,000 words) and no hardcoded absolute paths.
-- Repo-authored skills belong in `skills/`; the 26 files under `.claude/skills/` are inherited Energy copies and are NOT the product surface.
+- Repo-authored skills belong in `skills/`; the files under `.claude/skills/` are the maintainer's harness and are NOT the product surface.
 
 ## Errors Encountered
 

@@ -1,7 +1,7 @@
 {
   "name": "skillsmith",
   "version": "1.0.0",
-  "description": "Create, test, and share Claude Code skills. The npm registry for AI agent skills.",
+  "description": "Create, test and vet SKILL.md skills for any coding agent.",
   "type": "mcp",
   "publisher": "energy",
   "homepage": "https://github.com/naman10parikh/skillsmith",

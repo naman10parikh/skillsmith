@@ -137,7 +137,7 @@ cannot follow it. `skillsmith test` checks for both:
 `--strict` turns warnings into failures, and `--json` gives a result a script can read; both exit 1
 when the skill fails. The same checks run in four places: the CLI, the MCP server (for agents that
 check a draft before saving it), a Claude Code hook (it fires after an agent writes a `SKILL.md`)
-and `sandbox-run` (inside an E2B microVM, for text you do not trust). The golden evals fail the build
+and `sandbox-run` (six of them, inside an E2B microVM, for text you do not trust). The golden evals fail the build
 if the first three disagree.
 
 `init` writes skills that pass `test --strict` from the start. The shared registry is not live yet.
@@ -152,7 +152,7 @@ worked and how long it took.
 ```bash
 skillsmith init [name] [-t basic|advanced|mcp]   # scaffold a skill folder
 skillsmith test [path] [--strict] [--json]       # check a skill folder or SKILL.md
-skillsmith sandbox-run [path] [--json]           # the same checks inside an E2B microVM
+skillsmith sandbox-run [path] [--json]           # six of the checks inside an E2B microVM
 skillsmith install <name> [-g] [--dir path]      # a starter skill from the catalog
 skillsmith list [-c category] [--json]           # the catalog
 skillsmith publish [path] [--dry-run]            # validate a skill for sharing
@@ -186,7 +186,7 @@ Every project in this fleet is graded on the same 11 harness components and on s
 | Memory | ✅ | memory/MEMORY.md:1; src/memory/search.ts:149 (BM25, `skillsmith memory-search`); memory/LEARNINGS.md |
 | Skills | ✅ | skills/write-a-skill/SKILL.md:1 (+2 more in skills/) |
 | Tools/CLIs | ✅ | package.json:9-10 (skillsmith, skillsmith-mcp); package.json:34 (prepare) |
-| Hooks | ✅ | .claude/settings.json:4,24; hooks/hooks.json:4; hooks/check-skill.cjs:18 |
+| Hooks | ✅ | .claude/settings.json:4,26; hooks/hooks.json:4; hooks/check-skill.cjs:18 |
 | Sub-agents | ✅ | .claude/agents/skill-reviewer.md:1; .claude/agents/skill-security-auditor.md:1 |
 | MCPs | ✅ | src/mcp/server.ts:64 (4 tools); .mcp.json:3 |
 | Dispatch | ✅ | scripts/improve.mjs:1 (review, extract, propose, try); .github/workflows/improve.yml:10-12 (daily) |

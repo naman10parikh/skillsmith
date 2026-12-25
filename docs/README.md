@@ -44,7 +44,7 @@ That way an untrusted skill is parsed on a short-lived virtual machine, not on y
 The main flow is `skillsmith init my-skill`, then `skillsmith test my-skill`.
 
 1. [src/index.ts](../src/index.ts) parses the command. It wraps `init` so the run is logged when the process exits.
-2. [src/commands/init.ts](../src/commands/init.ts) asks for a kebab-case name and a template if you did not pass them.
+2. [src/commands/init.ts](../src/commands/init.ts) asks for a kebab-case name if you did not pass one, and then for a template unless you passed `-t`. With a name and no `-t`, it uses the basic template.
 3. It writes the template files from [src/templates/index.ts](../src/templates/index.ts) into a new folder. The basic template is one `SKILL.md` with front matter, a title, and When to Use, Steps, Example and Output Format sections. The advanced template adds `knowledge/` and `examples/` folders.
 4. `skillsmith test` runs [src/commands/test.ts](../src/commands/test.ts), which finds the `SKILL.md` in the folder.
 5. It checks for front matter with `name` and `description`, because agents find a skill by those two fields.

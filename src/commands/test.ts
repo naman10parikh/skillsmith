@@ -42,7 +42,13 @@ export async function testCommand(
   // Determine if path is a file or directory
   const pathStat = await stat(resolvedPath).catch(() => null);
   if (!pathStat) {
-    console.error(chalk.red(`Path not found: ${resolvedPath}`));
+    const message = `Path not found: ${resolvedPath}`;
+    console.error(chalk.red(message));
+    if (options.json) {
+      results.push({ name: "Path exists", passed: false, severity: "error", message });
+      printResults(results, options);
+      return;
+    }
     process.exit(1);
   }
 

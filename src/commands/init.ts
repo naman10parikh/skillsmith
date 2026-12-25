@@ -9,16 +9,18 @@ import {
 } from "../templates/index.js";
 
 const SKILL_NAME = /^[a-z][a-z0-9-]*$/;
+const TEMPLATES: string[] = ["basic", "advanced", "mcp"];
 
 interface InitOptions {
-  template: "basic" | "advanced" | "mcp";
+  template?: "basic" | "advanced" | "mcp";
   dir: string;
 }
 
+/** Returns a line for the run log: it names the skill even when the name was typed at the prompt. */
 export async function initCommand(
   name: string | undefined,
   options: InitOptions,
-): Promise<void> {
+): Promise<string | void> {
   const skillName =
     name ??
     (await input({
@@ -37,7 +39,8 @@ export async function initCommand(
 
   const template =
     options.template ??
-    (await select({
+    // a name on the command line means no prompts, so scripts and agents never wait on the menu
+    (name !== undefined ? "basic" : await select({
       message: "Template:",
       choices: [
         { name: "Basic — single SKILL.md", value: "basic" as const },
@@ -48,6 +51,15 @@ export async function initCommand(
         { name: "MCP — skill that wraps an MCP server", value: "mcp" as const },
       ],
     }));
+
+  // --template takes any text, so check it before a folder is made
+  if (!TEMPLATES.includes(template)) {
+    console.error(
+      chalk.red(`Unknown template "${template}". Use one of: ${TEMPLATES.join(", ")}.`),
+    );
+    process.exitCode = 1;
+    return;
+  }
 
   const dir = join(options.dir, skillName);
 
@@ -78,6 +90,7 @@ export async function initCommand(
   );
   console.log(chalk.dim(`  2. Run: skillsmith test ${dir}`));
   console.log(chalk.dim(`  3. Run: skillsmith publish ${dir}`));
+  return `created ${dir}`;
 }
 
 function getTemplateFiles(

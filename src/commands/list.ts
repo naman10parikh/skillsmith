@@ -19,6 +19,14 @@ interface SkillEntry {
 const REGISTRY: SkillEntry[] = CATALOG.map((s) => ({ ...s, stars: 0, downloads: 0 }));
 
 export async function listCommand(options: ListOptions): Promise<void> {
+  if (!/^\d+$/.test(options.limit)) {
+    console.error(
+      chalk.red(`Invalid --limit "${options.limit}". Use a whole number (e.g., 20).`),
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   let skills = REGISTRY;
 
   if (options.category) {

@@ -10,6 +10,7 @@ import { memorySearchCommand } from "./commands/memory-search.js";
 import { sandboxRunCommand } from "./commands/sandbox-run.js";
 import { logRun } from "./observability/runs.js";
 import { spawn } from "node:child_process";
+import { constants } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 
@@ -22,15 +23,25 @@ const program = new Command();
  */
 function audited<A extends unknown[]>(
   cmd: string,
-  action: (...args: A) => Promise<void>,
+  action: (...args: A) => Promise<string | void>,
 ): (...args: A) => Promise<void> {
   return async (...args: A) => {
     const started = Date.now();
     const positional = args.filter((a): a is string => typeof a === "string");
+    // commander passes the parsed options right after the positionals, then the command itself
+    const options = args.find((a) => typeof a === "object" && a !== null);
+    let detail: string | undefined;
     process.once("exit", (code) =>
-      logRun({ cmd, args: { positional }, ok: code === 0, durationMs: Date.now() - started }),
+      logRun({
+        cmd,
+        args: { positional, options },
+        ok: code === 0,
+        durationMs: Date.now() - started,
+        detail,
+      }),
     );
-    await action(...args);
+    const result = await action(...args);
+    if (typeof result === "string") detail = result;
   };
 }
 
@@ -47,8 +58,7 @@ program
   .argument("[name]", "Skill name (kebab-case)")
   .option(
     "-t, --template <type>",
-    "Template type: basic, advanced, mcp",
-    "basic",
+    "Template type: basic, advanced, mcp (default: basic, or a menu when no name is given)",
   )
   .option("-d, --dir <path>", "Output directory", ".")
   .action(audited("init", initCommand));
@@ -113,7 +123,18 @@ program
     const __dirname = dirname(fileURLToPath(import.meta.url));
     const serverPath = join(__dirname, "mcp", "server.js");
     const child = spawn(process.execPath, [serverPath], { stdio: "inherit" });
-    child.on("exit", (code) => process.exit(code ?? 0));
+    // Pass a stop signal on, so the server never outlives this command.
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+      process.on(signal, () => child.kill(signal));
+    }
+    // A server killed by a signal has no code: report 128 + the signal number, as a shell does.
+    child.on("exit", (code, signal) =>
+      process.exit(code ?? (signal ? 128 + constants.signals[signal] : 1)),
+    );
   });
 
-program.parse();
+// A command that throws (a folder it cannot write, a closed prompt) ends with one line, not a stack trace.
+program.parseAsync().catch((err: unknown) => {
+  console.error(`error: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});

@@ -43,22 +43,29 @@ export async function publishCommand(
   const content = await readFile(skillMdPath, "utf-8");
   const manifest = parseManifest(content, basename(resolvedPath));
 
+  // skillsmith.json, which `init` writes, holds the version and category the author set
+  const config = await readFile(join(resolvedPath, "skillsmith.json"), "utf-8").catch(() => null);
+  if (config !== null) {
+    try {
+      const { version, category } = JSON.parse(config) as Partial<SkillManifest>;
+      manifest.version = version ?? manifest.version;
+      manifest.category = category ?? manifest.category;
+    } catch {
+      console.error(chalk.red("skillsmith.json is not a valid JSON object. Fix it, then publish again."));
+      process.exit(1);
+    }
+  }
+
   console.log(chalk.blue(`\n⚡ Publishing: ${chalk.bold(manifest.name)}\n`));
   console.log(chalk.dim(`  Version:  ${manifest.version}`));
   console.log(chalk.dim(`  Tag:      ${options.tag}`));
   console.log(chalk.dim(`  Category: ${manifest.category}`));
   console.log(chalk.dim(`  Files:    ${manifest.files.length}`));
 
-  // Check for skillsmith.json
-  const configPath = join(resolvedPath, "skillsmith.json");
-  const hasConfig = await stat(configPath)
-    .then(() => true)
-    .catch(() => false);
-
-  if (!hasConfig) {
+  if (config === null) {
     console.log(
       chalk.yellow(
-        "\n  ⚠ No skillsmith.json found. Creating from SKILL.md metadata...",
+        "\n  ⚠ No skillsmith.json found. Using SKILL.md metadata.",
       ),
     );
   }

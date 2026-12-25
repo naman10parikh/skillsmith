@@ -19,13 +19,17 @@ function problems(content) {
   const found = [];
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
   // the value sits on the same line or is indented below, so an empty key never borrows the next one
-  if (!fm || !/^name:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(fm[1]) || !/^description:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(fm[1])) {
+  if (!fm || !/^name:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(fm[1]) || !/^description:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(fm[1])) {
     found.push("frontmatter with name and description (agents use them to find the skill)");
   }
-  if (!/^#\s+.+/m.test(content)) found.push("a title (an H1 heading)");
-  if (!/##\s*(When|Trigger)/im.test(content)) found.push("a trigger section (## When to Use)");
-  if (!/##\s*(Steps|How|Process|Action)/im.test(content)) found.push("a steps section (## Steps)");
-  if (/\/(Users|home|var|tmp)\/[a-zA-Z]/.test(content)) found.push("no absolute paths from one machine (use relative paths)");
+  // a "#" line inside a fenced code block (it may open on a list line) is not a heading
+  const prose = content.replace(/^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*\r?$|(?![\s\S]))/gm, "(code block)");
+  if (!/^#\s+.+/m.test(prose)) found.push("a title (an H1 heading)");
+  if (!/^ {0,3}##+\s*(When|Trigger)/im.test(prose)) found.push("a trigger section (## When to Use)");
+  if (!/^ {0,3}##+\s*(Steps|How|Process|Action)/im.test(prose)) found.push("a steps section (## Steps)");
+  // a web address, or a relative path (./tmp/x, src/home/x), is not a path from one machine
+  const localText = content.replace(/https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:[\w@.-]+\/)*/g, "");
+  if (/\/(Users|home|var|tmp)\/[a-zA-Z]/.test(localText)) found.push("no absolute paths from one machine (use relative paths)");
   const words = content.split(/\s+/).length;
   if (words > 3000) found.push(`a size under 3,000 words (it has ${words}; aim for 2,000)`);
   return found;

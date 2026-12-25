@@ -138,7 +138,8 @@ async function toolInit(params: {
     throw new Error("name must be kebab-case (e.g. my-skill)");
   }
 
-  const outputDir = resolve(dir ?? join(process.cwd(), name));
+  // An empty dir means "not given": it must never scaffold over the working folder itself.
+  const outputDir = resolve(dir || join(process.cwd(), name));
   await mkdir(outputDir, { recursive: true });
 
   const files =
@@ -166,9 +167,15 @@ interface CheckResult {
   message: string;
 }
 
+// A fenced code block (it may open on a list line), up to its closing fence or the end of the file: a "#" line in it is not a heading.
+const CODE_BLOCK =
+  /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*\r?$|(?![\s\S]))/gm;
+
 function validateContent(content: string): CheckResult[] {
   const results: CheckResult[] = [];
-  const lines = content.split("\n");
+  // the marker keeps a section that holds only code from looking empty
+  const prose = content.replace(CODE_BLOCK, "(code block)");
+  const lines = prose.split("\n");
   const wordCount = content.split(/\s+/).length;
 
   results.push({
@@ -183,8 +190,8 @@ function validateContent(content: string): CheckResult[] {
   const hasFrontmatter =
     !!frontmatter &&
     // the value sits on the same line or is indented below, so an empty key never borrows the next one
-    /^name:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(frontmatter[1]) &&
-    /^description:[ \t]*(?:\r?\n[ \t]+)?\S/m.test(frontmatter[1]);
+    /^name:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(frontmatter[1]) &&
+    /^description:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(frontmatter[1]);
   results.push({
     name: "Has frontmatter (name, description)",
     passed: hasFrontmatter,
@@ -196,25 +203,29 @@ function validateContent(content: string): CheckResult[] {
 
   for (const { pattern, name: sName } of [
     { pattern: /^#\s+.+/m, name: "Title (H1 heading)" },
-    { pattern: /##\s*(When|Trigger)/im, name: "Trigger section" },
-    { pattern: /##\s*(Steps|How|Process|Action)/im, name: "Steps/Action section" },
+    { pattern: /^ {0,3}##+\s*(When|Trigger)/im, name: "Trigger section" },
+    { pattern: /^ {0,3}##+\s*(Steps|How|Process|Action)/im, name: "Steps/Action section" },
   ]) {
-    const found = pattern.test(content);
+    const found = pattern.test(prose);
     results.push({ name: `Has ${sName}`, passed: found, severity: "error", message: found ? `Found` : `Missing` });
   }
 
   for (const { pattern, name: sName } of [
-    { pattern: /##\s*(Example|Usage)/im, name: "Example/Usage section" },
-    { pattern: /##\s*(Output|Result|Format)/im, name: "Output format section" },
+    { pattern: /^ {0,3}##+\s*(Example|Usage)/im, name: "Example/Usage section" },
+    { pattern: /^ {0,3}##+\s*(Output|Result|Format)/im, name: "Output format section" },
   ]) {
-    const found = pattern.test(content);
+    const found = pattern.test(prose);
     results.push({ name: `Has ${sName}`, passed: found, severity: "warning", message: found ? `Found` : `Consider adding` });
   }
 
   const emptyHeadings = lines.filter((line, i) => {
     if (!/^#{1,3}\s/.test(line)) return false;
     const next = lines.slice(i + 1).find((l) => l.trim())?.trim(); // skip blank lines
-    return !next || /^#{1,3}\s/.test(next);
+    if (!next) return true;
+    if (!/^#{1,3}\s/.test(next)) return false;
+    // a deeper heading is the section's own content; the title still needs a line of text
+    const level = line.search(/[^#]/);
+    return level === 1 || next.search(/[^#]/) <= level;
   });
   results.push({
     name: "No empty sections",
@@ -223,7 +234,9 @@ function validateContent(content: string): CheckResult[] {
     message: emptyHeadings.length === 0 ? "All sections have content" : `${emptyHeadings.length} empty section(s)`,
   });
 
-  const hardcodedPaths = /\/(Users|home|var|tmp)\/[a-zA-Z]/g.test(content);
+  // a web address, or a relative path (./tmp/x, src/home/x), is not a path from one machine
+  const localText = content.replace(/https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:[\w@.-]+\/)*/g, "");
+  const hardcodedPaths = /\/(Users|home|var|tmp)\/[a-zA-Z]/g.test(localText);
   results.push({
     name: "No hardcoded paths",
     passed: !hardcodedPaths,
@@ -252,7 +265,7 @@ async function toolTest(params: { path: string; strict?: string }) {
   const results = validateContent(content);
   const errors = results.filter((r) => !r.passed && r.severity === "error").length;
   const warnings = results.filter((r) => !r.passed && r.severity === "warning").length;
-  const isStrict = strict === "true";
+  const isStrict = String(strict) === "true"; // some clients send the boolean: never drop strict silently
   const passed = errors === 0 && (!isStrict || warnings === 0);
 
   return { passed, errors, warnings, results };

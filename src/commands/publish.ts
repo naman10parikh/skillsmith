@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { join, basename, resolve } from "node:path";
 import chalk from "chalk";
+import { testCommand } from "./test.js";
 
 interface PublishOptions {
   dryRun: boolean;
@@ -34,6 +35,9 @@ export async function publishCommand(
     console.error(chalk.red("No SKILL.md found. Run `skillsmith init` first."));
     process.exit(1);
   }
+
+  // The same checks as `skillsmith test`: it exits 1 on an error, so a broken skill stops here
+  await testCommand(resolvedPath, { strict: false, json: false });
 
   // Read and parse skill metadata
   const content = await readFile(skillMdPath, "utf-8");

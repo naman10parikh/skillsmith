@@ -8,6 +8,8 @@ import {
   getMcpTemplate,
 } from "../templates/index.js";
 
+const SKILL_NAME = /^[a-z][a-z0-9-]*$/;
+
 interface InitOptions {
   template: "basic" | "advanced" | "mcp";
   dir: string;
@@ -22,8 +24,16 @@ export async function initCommand(
     (await input({
       message: "Skill name (kebab-case):",
       validate: (v) =>
-        /^[a-z][a-z0-9-]*$/.test(v) || "Use kebab-case (e.g., my-skill)",
+        SKILL_NAME.test(v) || "Use kebab-case (e.g., my-skill)",
     }));
+
+  if (!SKILL_NAME.test(skillName)) {
+    console.error(
+      chalk.red(`Invalid skill name "${skillName}". Use kebab-case (e.g., my-skill).`),
+    );
+    process.exitCode = 1;
+    return;
+  }
 
   const template =
     options.template ??

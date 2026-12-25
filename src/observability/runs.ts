@@ -34,7 +34,7 @@ export interface RunRecord {
 /** Resolve the runs.jsonl path (env override > ~/.skillsmith/runs.jsonl). */
 export function runsFilePath(): string {
   return (
-    process.env.SKILLSMITH_RUNS_FILE ??
+    process.env.SKILLSMITH_RUNS_FILE ||
     join(homedir(), ".skillsmith", "runs.jsonl")
   );
 }

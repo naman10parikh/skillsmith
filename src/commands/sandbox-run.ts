@@ -35,7 +35,7 @@ interface SandboxCheck {
  */
 const CHECK_SCRIPT = [
   `F=/home/user/skill/SKILL.md`,
-  `awk 'NR==1{if($0!="---")exit 1;next} $0=="---"{c=1;exit} /^name:[[:space:]]*[^[:space:]]/{n=1} /^description:[[:space:]]*[^[:space:]]/{d=1} END{exit !(c&&n&&d)}' "$F" && echo 'frontmatter|pass|name and description found' || echo 'frontmatter|fail|missing name or description frontmatter'`,
+  `awk '{sub(/\\r$/,"")} NR==1{if($0!="---")exit 1;next} $0=="---"{c=1;exit} /^name:[[:space:]]*[^[:space:]]/{n=1} /^description:[[:space:]]*[^[:space:]]/{d=1} END{exit !(c&&n&&d)}' "$F" && echo 'frontmatter|pass|name and description found' || echo 'frontmatter|fail|missing name or description frontmatter'`,
   `grep -Eq '^# ' "$F" && echo 'title|pass|H1 title found' || echo 'title|fail|missing H1 title'`,
   `grep -Eiq '^##[[:space:]]*(When|Trigger)' "$F" && echo 'trigger|pass|trigger section found' || echo 'trigger|fail|missing trigger section'`,
   `grep -Eiq '^##[[:space:]]*(Steps|How|Process|Action)' "$F" && echo 'steps|pass|steps section found' || echo 'steps|fail|missing steps section'`,

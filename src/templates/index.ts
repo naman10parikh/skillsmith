@@ -1,3 +1,6 @@
+/** A name such as null or true needs quotes: without them YAML does not read it as text, and no agent finds the skill. */
+const yamlText = (name: string): string => (/^(null|true|false|yes|no|on|off|y|n)$/.test(name) ? `"${name}"` : name);
+
 export function getBasicTemplate(name: string): Record<string, string> {
   const title = name
     .split("-")
@@ -6,7 +9,7 @@ export function getBasicTemplate(name: string): Record<string, string> {
 
   return {
     "SKILL.md": `---
-name: ${name}
+name: ${yamlText(name)}
 description: ${title}. Use when [the one-line situation that should trigger this skill].
 ---
 
@@ -101,7 +104,7 @@ export function getMcpTemplate(name: string): Record<string, string> {
 
   return {
     "SKILL.md": `---
-name: ${name}
+name: ${yamlText(name)}
 description: ${title}, through the ${name} MCP server. Use when [the one-line situation that should trigger this skill].
 ---
 

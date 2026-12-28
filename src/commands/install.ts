@@ -1,8 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import chalk from "chalk";
 import { CATALOG } from "../catalog.js";
+import { writeNewFiles } from "../new-files.js";
 
 interface InstallOptions {
   global: boolean;
@@ -45,9 +45,7 @@ export async function installCommand(
   console.log(chalk.dim(`  ${catalogEntry.description}`));
   console.log(chalk.dim(`  Category: ${catalogEntry.category}`));
 
-  // Create the skill directory
   const skillDir = join(targetDir, name);
-  await mkdir(skillDir, { recursive: true });
 
   // The shared registry is not live, so the stub is self-contained: it must never tell an agent to
   // follow instructions from a source URL nobody controls yet.
@@ -74,7 +72,7 @@ Use this skill when working on ${catalogEntry.category} tasks.
 3. Check the result before you report back.
 `;
 
-  await writeFile(join(skillDir, "SKILL.md"), stubContent, "utf-8");
+  await writeNewFiles(skillDir, { "SKILL.md": stubContent });
 
   console.log(chalk.green(`\n  ✓ Installed to ${skillDir}`));
   console.log(

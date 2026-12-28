@@ -104,8 +104,8 @@ GitHub release.
 - Never install an untrusted skill without a full read of every file in it (the `vet-untrusted-skill` skill).
   A `sandbox-run` pass is not enough: it checks the shape of `SKILL.md`, not what it tells an agent to do.
 - Never add a check that agents do not need, or drop one they do.
-- Never run `init`, `install` or `skillsmith_init` over a skill you want to keep: they overwrite its
-  `SKILL.md` without asking. In `skillsmith_init`, `dir` is the skill folder itself; in `init -d`, it is
+- Never make `init`, `install` or `skillsmith_init` replace a file: when one they would write is already there,
+  they stop and write nothing (`src/new-files.ts`). In `skillsmith_init`, `dir` is the skill folder itself; in `init -d`, it is
   the parent folder.
 
 ## Commit grammar

@@ -31,6 +31,7 @@ it("answers what is no request with one error, refuses what does not exist, stay
   expect(answers.filter((a) => a.id === null).map((a) => a.error?.code)).toEqual([-32700, -32600, -32600, -32600]);
   const named = answers.filter((a) => a.id !== null).sort((a, b) => Number(a.id) - Number(b.id));
   expect(named.map((a) => [a.id, a.error ? "error" : "result"])).toEqual([...[1, 2, 3, 4, 5, 6].map((id) => [id, "error"]), [7, "result"], [8, "result"]]);
+  expect(named[0].error).toEqual({ code: -32602, message: 'tools/call needs params with the "name" of a tool, and "arguments" as an object.' });
   expect(named[4].error?.message).toContain("name must be kebab-case");
   expect(named[5].error?.message).toContain("basic, advanced, mcp");
 }, 30_000);
@@ -42,4 +43,14 @@ it("sends a long answer whole when the input closes right after the request", ()
     input: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "y".repeat(200_000) }),
   });
   expect(JSON.parse(r.stdout).id).toBe(1);
+}, 30_000);
+
+it("never answers under another id: a number too large to repeat exactly is refused", () => {
+  const r = spawnSync(process.execPath, ["--import", "tsx", "src/mcp/server.ts"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+    input: ["9007199254740993", "9007199254740991", '"9007199254740993"'].map((id) => `{"jsonrpc":"2.0","id":${id},"method":"ping"}`).join("\n"),
+  });
+  const answers = r.stdout.trim().split("\n").map((l) => JSON.parse(l) as { id: unknown; error?: { code: number } });
+  expect(answers.map((a) => [a.id, a.error?.code])).toEqual([[null, -32600], [9007199254740991, undefined], ["9007199254740993", undefined]]);
 }, 30_000);

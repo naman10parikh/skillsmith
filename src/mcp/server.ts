@@ -22,11 +22,12 @@
  *   }
  */
 
-import { readFile, writeFile, mkdir, readdir, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { getBasicTemplate, getAdvancedTemplate, getMcpTemplate } from "../templates/index.js";
 import { CATALOG } from "../catalog.js";
+import { writeNewFiles } from "../new-files.js";
 
 // ---------------------------------------------------------------------------
 // Minimal MCP SDK types (JSON-RPC 2.0 over stdio)
@@ -65,7 +66,7 @@ const TOOLS: McpTool[] = [
   {
     name: "skillsmith_init",
     description:
-      "Scaffold a new Claude Code skill in the given directory. Returns the generated file names.",
+      "Scaffold a new Claude Code skill in the given directory. Never replaces a file that is already there. Returns the generated file names.",
     inputSchema: {
       type: "object",
       properties: {
@@ -145,8 +146,6 @@ async function toolInit(params: {
 
   // An empty dir means "not given": it must never scaffold over the working folder itself.
   const outputDir = resolve(dir || join(process.cwd(), name));
-  await mkdir(outputDir, { recursive: true });
-
   const files =
     template === "advanced"
       ? getAdvancedTemplate(name)
@@ -154,15 +153,8 @@ async function toolInit(params: {
         ? getMcpTemplate(name)
         : getBasicTemplate(name);
 
-  const written: string[] = [];
-  for (const [filePath, content] of Object.entries(files)) {
-    const fullPath = join(outputDir, filePath);
-    await mkdir(join(fullPath, ".."), { recursive: true });
-    await writeFile(fullPath, content, "utf-8");
-    written.push(filePath);
-  }
-
-  return { files: written, outputDir };
+  await writeNewFiles(outputDir, files);
+  return { files: Object.keys(files), outputDir };
 }
 
 interface CheckResult {
@@ -255,6 +247,9 @@ function validateContent(content: string): CheckResult[] {
 
 async function toolTest(params: { path: string; strict?: string }) {
   const { path: rawPath, strict } = params;
+  // An empty path would read the server's own folder, and an unknown strict would drop the warnings without a word.
+  if (typeof rawPath !== "string" || rawPath === "") throw new Error("path must be the skill folder or its SKILL.md");
+  if (Array.isArray(strict) || !["true", "false", ""].includes(String(strict ?? ""))) throw new Error('strict must be "true" or "false"');
   const resolvedPath = resolve(rawPath);
 
   const pathStat = await stat(resolvedPath).catch(() => null);
@@ -324,7 +319,11 @@ async function handleRequest(req: JsonRpcRequest): Promise<JsonRpcResponse> {
     }
 
     if (req.method === "tools/call") {
-      const { name, arguments: args = {} } = req.params as { name: string; arguments: Record<string, unknown> };
+      const { name, arguments: given } = (req.params ?? {}) as { name?: unknown; arguments?: unknown };
+      const args = given ?? {};
+      if (typeof name !== "string" || typeof args !== "object" || Array.isArray(args)) {
+        return error(-32602, 'tools/call needs params with the "name" of a tool, and "arguments" as an object.');
+      }
       let result: unknown;
 
       switch (name) {
@@ -386,6 +385,10 @@ async function main() {
       }
       if (typeof req?.method !== "string") {
         return send({ jsonrpc: "2.0", id: req?.id ?? null, error: { code: -32600, message: "Invalid Request" } });
+      }
+      // JSON.parse rounds such an id, and an answer under another id could reach the wrong request
+      if (Number.isInteger(req.id) && !Number.isSafeInteger(req.id)) {
+        return send({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request: the id is too large a number. Send it as text." } });
       }
       const response = await handleRequest(req);
       // Only send responses for requests (id present), not notifications

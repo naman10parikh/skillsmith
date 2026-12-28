@@ -28,6 +28,7 @@ function verdicts(step: string): boolean[] {
 it.each([
   "See https://docs.example.com/home/intro and write ./tmp/report.md.",
   "Edit src/app/home/page.tsx and ../../var/log.txt.",
+  "Edit app/[locale]/(shop)/home/page.tsx and read runs/<name>/tmp/out.log.",
 ])("accepts a web address or a relative path: %s", (step) => {
   expect(verdicts(step)).toEqual([true, true, true]);
 }, 60000);
@@ -37,6 +38,7 @@ it.each([
   "Open file:///home/alex/notes.",
   "Read /private/tmp/scratch.",
   "Run cc -I/home/alex/include main.c.",
+  "See [docs/guide](/Users/alex/guide.md).",
 ])("flags a path from one machine: %s", (step) => {
   expect(verdicts(step)).toEqual([false, false, false]);
 }, 60000);

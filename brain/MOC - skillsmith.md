@@ -41,8 +41,8 @@ Every doc and every top-level folder is reachable from here.
 ## Product & code (folders)
 
 - `src/` — the shipped CLI (`index.ts` + `commands/` + `templates/`)
-- `tests/` — Vitest suites (25 tests)
-- `eval/` — 26 golden evals for the CLI, MCP server and hook
+- `tests/` — Vitest suites
+- `eval/` — 30 golden evals for the CLI, MCP server and hook
 - `scripts/` — `improve.mjs` (the self-improvement loop), plus scripts from the old harness that `.claude/settings.json` does not run (memory-search/compress, budget-manager, doc-health-check, auto-switch)
 - `hooks/` · `skills/` · `tools/` — skillsmith-specific lifecycle hooks, skills, and dev tools
 - `.claude/` — Claude Code harness (rules · skills · hooks · agents)

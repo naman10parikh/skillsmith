@@ -40,6 +40,10 @@ const FIXTURES: Record<string, [string, boolean, boolean, string | null]> = {
   "a heading with nothing under it": [FM + BODY.replace("## Output\n\nA short report.\n", "## Output\n\n## Notes\n\nMore.\n"), true, false, "No empty sections"],
   "2,500 words": [FM + BODY + "word ".repeat(2500), true, false, "Token efficiency"],
   "3,100 words": [FM + BODY + "word ".repeat(3100), false, false, "Token efficiency"],
+  "exactly 3,000 words": [FM + BODY + "word ".repeat(3000 - (FM + BODY).trim().split(/\s+/).length), true, false, "Token efficiency"],
+  "an empty heading over a line that starts with Steps": [FM + BODY.replace("## Steps\n\n1. Do it.", "##\n\nSteps follow."), false, false, "Has Steps/Action section"],
+  "a description that is only a comment": ["---\nname: demo\ndescription: # todo\n---\n\n" + BODY, false, false, "Has frontmatter (name, description)"],
+  "a relative path with brackets in a folder name": [FM + BODY.replace("1. Do it.", "1. Edit app/[id]/home/page.tsx and runs/<name>/tmp/log.txt."), true, true, null],
 };
 
 let dir = "";

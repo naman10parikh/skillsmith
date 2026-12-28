@@ -35,14 +35,14 @@ interface SandboxCheck {
  */
 const CHECK_SCRIPT = [
   `F=/home/user/skill/SKILL.md`,
-  // P is the text without its fenced code blocks (one may open on a list line): a "#" line in one is not a heading
-  `P=$(awk '{l=$0;sub(/\\r$/,"",l);sub(/^[ \\t]+/,"",l)} f{if(substr(l,1,length(f))==f && l ~ /^[\`~]+[ \\t]*$/)f="";next} {sub(/^(([-*+]|[0-9]+[.)])[ \\t]+)+/,"",l)} match(l,/^(\`\`\`+|~~~+)/) && substr(l,RLENGTH+1) !~ /\`/{f=substr(l,1,RLENGTH);next} {print}' "$F")`,
-  `awk '{sub(/\\r$/,"")} NR==1{if($0!="---")exit 1;next} $0=="---"{c=1;exit} p&&/^[[:space:]]+[^[:space:]]/{if(p=="n")n=1;else d=1} {p=""} /^name:[[:space:]]*$/{p="n"} /^description:[[:space:]]*$/{p="d"} /^name:[[:space:]]*[^[:space:]]/ && !/^name:[[:space:]]*(""|'\\'''\\'')[[:space:]]*$/{n=1} /^description:[[:space:]]*[^[:space:]]/ && !/^description:[[:space:]]*(""|'\\'''\\'')[[:space:]]*$/{d=1} END{exit !(c&&n&&d)}' "$F" && echo 'frontmatter|pass|name and description found' || echo 'frontmatter|fail|missing name or description frontmatter'`,
-  `printf '%s\\n' "$P" | grep -Eq '^# ' && echo 'title|pass|H1 title found' || echo 'title|fail|missing H1 title'`,
-  `printf '%s\\n' "$P" | grep -Eiq '^##+[[:space:]]*(When|Trigger)' && echo 'trigger|pass|trigger section found' || echo 'trigger|fail|missing trigger section'`,
-  `printf '%s\\n' "$P" | grep -Eiq '^##+[[:space:]]*(Steps|How|Process|Action)' && echo 'steps|pass|steps section found' || echo 'steps|fail|missing steps section'`,
+  // P is the text without its frontmatter and its fenced code blocks (one may open on a list line): a "#" line there is not a heading
+  `P=$(awk 'NR==1&&/^---\\r?$/{m=1;next} m{b=b $0 "\\n";if(/^---/){m=0;b=""}next} {l=$0;sub(/\\r$/,"",l);sub(/^[ \\t]+/,"",l)} f{if(substr(l,1,length(f))==f && l ~ /^[\`~]+[ \\t]*$/)f="";next} {sub(/^(([-*+]|[0-9]+[.)])[ \\t]+)+/,"",l)} match(l,/^(\`\`\`+|~~~+)/) && substr(l,RLENGTH+1) !~ /\`/{f=substr(l,1,RLENGTH);next} {print} END{printf "%s",b}' "$F")`,
+  `awk '{sub(/\\r$/,"")} NR==1{if($0!="---")exit 1;next} /^---/{c=1;exit} /^[^[:space:]#]/{p=""} /^(name|description):[[:space:]]/||/^(name|description):$/{p=substr($0,1,1);sub(/^[a-z]+:/,"")} p&&!/^#/{sub(/[[:space:]]+#.*/,"");gsub(/^[[:space:]]+|[[:space:]]+$/,"");if($0!=""){if($0!~/^(""|'\\'''\\''|~|null)$/)v[p]=1;p=""}} END{exit !(c&&v["n"]&&v["d"])}' "$F" && echo 'frontmatter|pass|name and description found' || echo 'frontmatter|fail|missing name or description frontmatter'`,
+  `printf '%s\\n' "$P" | grep -Eq '^ {0,3}#[[:space:]]+[^[:space:]]' && echo 'title|pass|H1 title found' || echo 'title|fail|missing H1 title'`,
+  `printf '%s\\n' "$P" | grep -Eiq '^ {0,3}##+[[:space:]]*(When|Trigger)' && echo 'trigger|pass|trigger section found' || echo 'trigger|fail|missing trigger section'`,
+  `printf '%s\\n' "$P" | grep -Eiq '^ {0,3}##+[[:space:]]*(Steps|How|Process|Action)' && echo 'steps|pass|steps section found' || echo 'steps|fail|missing steps section'`,
   `W=$(wc -w < "$F" | tr -d ' '); if [ "$W" -le 2000 ]; then echo "tokens|pass|$W words"; else echo "tokens|fail|$W words (target <2000)"; fi`,
-  `if ! U=$(sed -E 's#https?://[^][:space:])"\`<>,|]+##g; s#(^|[^[:alnum:]_@./~$-])[[:alnum:]_@.][[:alnum:]_@.-]*/([[:alnum:]_@.-]+/)*#\\1#g' "$F") || printf '%s\\n' "$U" | grep -Eq '/(Users|home|var|tmp)/[a-zA-Z]'; then echo 'paths|fail|hardcoded absolute paths found'; else echo 'paths|pass|no hardcoded paths'; fi`,
+  `if ! U=$(LC_ALL=C sed -E 's#https?://[^][:space:])"\`<>,|]+##g; s#(^|[^[:alnum:]_@./~$-])[[:alnum:]_@.][[:alnum:]_@.-]*/(([[:alnum:]_@.$*-]|\\[+[^][:space:]/[]+\\]+|\\([^()[:space:]/]+\\)|\\{[^{}[:space:]/]+\\}|<[^<>[:space:]/]+>)+/)*#\\1#g' "$F") || printf '%s\\n' "$U" | grep -Eq '/(Users|home|var|tmp)/[a-zA-Z]'; then echo 'paths|fail|hardcoded absolute paths found'; else echo 'paths|pass|no hardcoded paths'; fi`,
 ].join("\n");
 
 export async function sandboxRunCommand(
@@ -50,7 +50,7 @@ export async function sandboxRunCommand(
   options: SandboxRunOptions,
 ): Promise<void> {
   const started = Date.now();
-  const apiKey = process.env.E2B_API_KEY;
+  const apiKey = process.env.E2B_API_KEY?.trim();
   if (!apiKey) {
     console.error(
       chalk.red(
@@ -164,7 +164,8 @@ export async function sandboxRunCommand(
     });
     if (failed > 0 || checks.length === 0) process.exitCode = 1;
   } catch (err) {
-    const message = (err as Error).message;
+    // for a key with a line break in it, the error quotes the key: never print or log that
+    const message = (err as Error).message.replaceAll(apiKey, "[E2B_API_KEY]");
     console.error(chalk.red(`Sandbox run failed: ${message}`));
     logRun({
       cmd: "sandbox-run",

@@ -17,20 +17,21 @@ const path = require("path");
 
 function problems(content) {
   const found = [];
-  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
-  // the value sits on the same line or is indented below, so an empty key never borrows the next one
-  if (!fm || !/^name:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(fm[1]) || !/^description:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(fm[1])) {
+  const fm = /^---\r?\n([\s\S]*?)^---/my.exec(content); // y: only at the very start
+  // as YAML reads it: the value follows a space or is indented below; empty quotes, null, ~ and a comment are no value
+  if (!fm || !/^name:(?:[ \t]*(?:#.*)?\r?\n)*[ \t]+(?!(?:""|''|~|null)?[ \t]*(?:#.*)?\r?$)\S/m.test(fm[1]) || !/^description:(?:[ \t]*(?:#.*)?\r?\n)*[ \t]+(?!(?:""|''|~|null)?[ \t]*(?:#.*)?\r?$)\S/m.test(fm[1])) {
     found.push("frontmatter with name and description (agents use them to find the skill)");
   }
-  // a "#" line inside a fenced code block (it may open on a list line) is not a heading
-  const prose = content.replace(/^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*\r?$|(?![\s\S]))/gm, "(code block)");
-  if (!/^#\s+.+/m.test(prose)) found.push("a title (an H1 heading)");
-  if (!/^ {0,3}##+\s*(When|Trigger)/im.test(prose)) found.push("a trigger section (## When to Use)");
-  if (!/^ {0,3}##+\s*(Steps|How|Process|Action)/im.test(prose)) found.push("a steps section (## Steps)");
-  // a web address, or a relative path (./tmp/x, src/home/x), is not a path from one machine
-  const localText = content.replace(/https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:[\w@.-]+\/)*/g, "");
+  // a "#" line in the frontmatter or inside a fenced code block (it may open on a list line) is not a heading
+  const prose = content.slice(fm ? fm[0].length : 0).replace(/^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*\r?$|(?![\s\S]))/gm, "(code block)");
+  // the words sit on the heading's own line, so an empty heading never borrows the next line
+  if (!/^ {0,3}#[^\S\r\n]+\S/m.test(prose)) found.push("a title (an H1 heading)");
+  if (!/^ {0,3}##+[^\S\r\n]*(When|Trigger)/im.test(prose)) found.push("a trigger section (## When to Use)");
+  if (!/^ {0,3}##+[^\S\r\n]*(Steps|How|Process|Action)/im.test(prose)) found.push("a steps section (## Steps)");
+  // a web address, or a relative path (./tmp/x, app/[id]/home/x, runs/<name>/tmp/x), is not a path from one machine
+  const localText = content.replace(/https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:(?:[\w@.$*-]|\[+[^\s[\]/]+\]+|\([^\s()/]+\)|\{[^\s{}/]+\}|<[^\s<>/]+>)+\/)*/g, "");
   if (/\/(Users|home|var|tmp)\/[a-zA-Z]/.test(localText)) found.push("no absolute paths from one machine (use relative paths)");
-  const words = content.split(/\s+/).length;
+  const words = content.match(/\S+/g)?.length ?? 0;
   if (words > 3000) found.push(`a size under 3,000 words (it has ${words}; aim for 2,000)`);
   return found;
 }

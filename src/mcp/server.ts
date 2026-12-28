@@ -360,14 +360,11 @@ async function handleRequest(req: JsonRpcRequest): Promise<JsonRpcResponse> {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  const { createInterface } = await import("node:readline");
-  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
-
   process.stdout.write(""); // keep stdout open
 
   // Requests still being answered when stdin closes (a piped client) must get their reply first.
   const pending = new Set<Promise<void>>();
-  rl.on("line", (line) => {
+  const onLine = (line: string): void => {
     const trimmed = line.trim();
     if (!trimmed) return;
     const work = (async () => {
@@ -384,9 +381,18 @@ async function main() {
     })();
     pending.add(work);
     void work.finally(() => pending.delete(work));
-  });
+  };
 
-  rl.on("close", () => {
+  // Not node:readline: it also ends a line at U+2028 and U+2029, which JSON allows inside a text.
+  let rest = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk: string) => {
+    const lines = (rest + chunk).split("\n");
+    rest = lines.pop() ?? "";
+    lines.forEach(onLine);
+  });
+  process.stdin.on("end", () => {
+    onLine(rest);
     void Promise.allSettled([...pending]).then(() => process.exit(0));
   });
 }

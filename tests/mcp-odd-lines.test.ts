@@ -13,3 +13,12 @@ it("answers a request whose text holds a line separator, as it is, and goes on",
   });
   expect(r.stdout.trim().split("\n").map((l) => JSON.parse(l).id).sort()).toEqual([1, 2]);
 }, 30_000);
+
+it("sends a long answer whole when the input closes right after the request", () => {
+  const r = spawnSync(process.execPath, ["--import", "tsx", "src/mcp/server.ts"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+    input: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "y".repeat(200_000) }),
+  });
+  expect(JSON.parse(r.stdout).id).toBe(1);
+}, 30_000);

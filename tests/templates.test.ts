@@ -88,3 +88,12 @@ describe("title casing", () => {
     expect(files["SKILL.md"]).toContain("# Debug");
   });
 });
+
+describe("a name that YAML does not read as text", () => {
+  it.each(["null", "true", "no"])("is quoted in the frontmatter: %s", (name) => {
+    for (const template of [getBasicTemplate, getAdvancedTemplate, getMcpTemplate]) {
+      expect(template(name)["SKILL.md"]).toContain(`\nname: "${name}"\n`);
+    }
+    expect(getBasicTemplate("nullable")["SKILL.md"]).toContain("\nname: nullable\n");
+  });
+});

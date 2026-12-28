@@ -54,6 +54,12 @@ describe("sandbox-run check script", () => {
     expect(await failedChecks(skill)).toEqual([]);
   });
 
+  it("fails the frontmatter of the odd files that skillsmith test fails: a byte order mark, old Mac line ends, no closing line", async () => {
+    const skill = "---\nname: demo\ndescription: Demo skill.\n---\n\n# Demo\n\n## When to Use\n\nNow.\n\n## Steps\n\n1. Go.\n";
+    const odd = { mark: String.fromCharCode(0xfeff) + skill, mac: skill.replaceAll("\n", "\r"), open: skill.replace(".\n---\n", ".\n") };
+    for (const [name, text] of Object.entries(odd)) expect(await failedChecks(text), name).toContain("frontmatter");
+  });
+
   it("still fails an empty name and an empty description", async () => {
     const body = "\n# Demo\n\n## When to Use\n\nNow.\n\n## Steps\n\n1. Go.\n";
     expect(await failedChecks(`---\nname:\ndescription: Demo skill.\n---\n${body}`)).toEqual(["frontmatter"]);

@@ -1,4 +1,3 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import chalk from "chalk";
 import { input, select } from "@inquirer/prompts";
@@ -7,6 +6,7 @@ import {
   getAdvancedTemplate,
   getMcpTemplate,
 } from "../templates/index.js";
+import { writeNewFiles } from "../new-files.js";
 
 const SKILL_NAME = /^[a-z][a-z0-9-]*$/;
 const TEMPLATES: string[] = ["basic", "advanced", "mcp"];
@@ -69,19 +69,9 @@ export async function initCommand(
     ),
   );
 
-  await mkdir(dir, { recursive: true });
-
   const files = getTemplateFiles(skillName, template);
-
-  for (const [filePath, content] of Object.entries(files)) {
-    const fullPath = join(dir, filePath);
-    const parentDir = fullPath.substring(0, fullPath.lastIndexOf("/"));
-    if (parentDir !== dir) {
-      await mkdir(parentDir, { recursive: true });
-    }
-    await writeFile(fullPath, content, "utf-8");
-    console.log(chalk.green(`  ✓ ${filePath}`));
-  }
+  await writeNewFiles(dir, files);
+  for (const filePath of Object.keys(files)) console.log(chalk.green(`  ✓ ${filePath}`));
 
   console.log(chalk.green(`\n✅ Skill "${skillName}" created at ${dir}`));
   console.log(chalk.dim(`\nNext steps:`));

@@ -11,7 +11,28 @@ it("answers a request whose text holds a line separator, as it is, and goes on",
     encoding: "utf8",
     input: ["null", ...lines.map((l) => JSON.stringify(l))].join("\n"),
   });
-  expect(r.stdout.trim().split("\n").map((l) => JSON.parse(l).id).sort()).toEqual([1, 2]);
+  expect(r.stdout.trim().split("\n").map((l) => JSON.parse(l).id).sort()).toEqual([1, 2, null]); // null: the first line is no request
+}, 30_000);
+
+it("answers what is no request with one error, refuses what does not exist, stays silent on a notification, and goes on", () => {
+  const call = (id: number, params?: object) => ({ jsonrpc: "2.0", id, method: "tools/call", params });
+  const init = (id: number, args: object) => call(id, { name: "skillsmith_init", arguments: { dir: "/no-such-folder/x", ...args } });
+  const lines = [
+    null, 12, [], call(1), call(2, { name: "toString" }), { jsonrpc: "2.0", id: 3, method: "toString" },
+    { jsonrpc: "2.0", method: "notifications/cancelled" }, { jsonrpc: "2.0", id: 4, method: "notifications/cancelled" },
+    init(5, {}), init(6, { name: "my-skill", template: "Advanced" }), { jsonrpc: "2.0", id: 7, method: "ping" }, { jsonrpc: "2.0", id: 8, method: "tools/list" },
+  ].map((l) => JSON.stringify(l));
+  const r = spawnSync(process.execPath, ["--import", "tsx", "src/mcp/server.ts"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+    input: ['{"jsonrpc":"2.0","id":9,"method":"tools/li', ...lines].join("\n"),
+  });
+  const answers = r.stdout.trim().split("\n").map((l) => JSON.parse(l) as { id: number | null; error?: { code: number; message: string } });
+  expect(answers.filter((a) => a.id === null).map((a) => a.error?.code)).toEqual([-32700, -32600, -32600, -32600]);
+  const named = answers.filter((a) => a.id !== null).sort((a, b) => Number(a.id) - Number(b.id));
+  expect(named.map((a) => [a.id, a.error ? "error" : "result"])).toEqual([...[1, 2, 3, 4, 5, 6].map((id) => [id, "error"]), [7, "result"], [8, "result"]]);
+  expect(named[4].error?.message).toContain("name must be kebab-case");
+  expect(named[5].error?.message).toContain("basic, advanced, mcp");
 }, 30_000);
 
 it("sends a long answer whole when the input closes right after the request", () => {

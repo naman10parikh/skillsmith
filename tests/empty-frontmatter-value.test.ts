@@ -14,6 +14,10 @@ const BODY =
 const CASES: Record<string, [string, boolean]> = {
   "an empty name": ["name:\ndescription: Demo skill. Use when testing.", false],
   "an empty description": ["description:\nname: demo", false],
+  "a description that is only a comment": ["name: demo\ndescription: # todo", false],
+  "a null description": ["name: demo\ndescription: null", false],
+  "a description with no space after the colon": ["name: demo\ndescription:Demo skill.", false],
+  "a comment before a description on the next line": ["name: demo\ndescription: # what agents read\n  Demo skill.", true],
   "both values": ["name: demo\ndescription: Demo skill. Use when testing.", true],
   "a description indented on the next line": ["name: demo\ndescription:\n  Demo skill. Use when testing.", true],
 };

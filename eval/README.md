@@ -4,9 +4,11 @@ Golden evals: binary pass or fail, run by `pnpm build && pnpm eval` and by CI on
 [`golden.eval.ts`](golden.eval.ts) holds the cases that run the built CLI, MCP server and plugin hook
 the way a user would:
 
-- **The validator on ten fixtures** (E3): a complete skill, no frontmatter, frontmatter without a
+- **The validator on fourteen fixtures** (E3): a complete skill, no frontmatter, frontmatter without a
   description, no trigger, no steps, a path from one machine, blank lines after headings, a heading
-  with nothing under it, 2,500 words and 3,100 words, each with and without `--strict`.
+  with nothing under it, 2,500, 3,000 and 3,100 words, an empty heading over a line that starts with
+  "Steps", a description that is only a comment, and a relative path with brackets in a folder name,
+  each with and without `--strict`.
 - **The scaffolds** (E1, E2): every `init` template passes `test --strict`.
 - **The CLI surface** (E4, E5): `--json` exits 1 on a failing skill, and absolute paths work.
 - **One verdict everywhere** (E6 to E9): the MCP server's two check tools and the plugin hook agree

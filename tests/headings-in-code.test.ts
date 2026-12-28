@@ -80,6 +80,21 @@ it("still sees the sections after a code block that opens on a list line", () =>
   expect(check(complete(LIST_BLOCK))).toEqual(GOOD);
 }, 60000);
 
+it("does not let an empty heading borrow the next line, or a frontmatter comment pass for a title", async () => {
+  const empty = [...FRONTMATTER, "#", "Demo", "", "##", "When asked.", "", "##", "", "Steps follow.", ""];
+  expect(check(empty).passed).toEqual([false, false, false]);
+  expect(await sandboxFailures(empty)).toEqual(["title", "trigger", "steps"]);
+  const comment = ["---", "# about this skill", ...FRONTMATTER.slice(1), "## When to Use", "", "Now.", "", "## Steps", "", "1. Go.", ""];
+  expect(check(comment).passed).toEqual([false, false, false]);
+  expect(await sandboxFailures(comment)).toEqual(["title"]);
+}, 60000);
+
+it("sees a heading behind one to three spaces or before a tab", async () => {
+  const indented = complete(["1. Go."]).map((l) => l.replace(/^#/, "   #").replace("# Demo", "#\tDemo"));
+  expect(check(indented).passed).toEqual([true, true, true]);
+  expect(await sandboxFailures(indented)).toEqual([]);
+}, 60000);
+
 it("sandbox-run's script leaves code blocks out too", async () => {
   const onlyInSample = [...FRONTMATTER, "```md", "# Demo", "", "## When to Use", "", "## Steps", "```", ""];
   expect(await sandboxFailures(onlyInSample)).toEqual(["title", "trigger", "steps"]);

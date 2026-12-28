@@ -18,18 +18,19 @@ interface TestResult {
 const CODE_BLOCK =
   /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*\r?$|(?![\s\S]))/gm;
 
+// the words sit on the heading's own line, so an empty heading never borrows the next line
 const REQUIRED_SECTIONS = [
-  { pattern: /^#\s+.+/m, name: "Title (H1 heading)" },
-  { pattern: /^ {0,3}##+\s*(When|Trigger)/im, name: "Trigger section" },
+  { pattern: /^ {0,3}#[^\S\r\n]+\S/m, name: "Title (H1 heading)" },
+  { pattern: /^ {0,3}##+[^\S\r\n]*(When|Trigger)/im, name: "Trigger section" },
   {
-    pattern: /^ {0,3}##+\s*(Steps|How|Process|Action)/im,
+    pattern: /^ {0,3}##+[^\S\r\n]*(Steps|How|Process|Action)/im,
     name: "Steps/Action section",
   },
 ];
 
 const RECOMMENDED_SECTIONS = [
-  { pattern: /^ {0,3}##+\s*(Example|Usage)/im, name: "Example/Usage section" },
-  { pattern: /^ {0,3}##+\s*(Output|Result|Format)/im, name: "Output format section" },
+  { pattern: /^ {0,3}##+[^\S\r\n]*(Example|Usage)/im, name: "Example/Usage section" },
+  { pattern: /^ {0,3}##+[^\S\r\n]*(Output|Result|Format)/im, name: "Output format section" },
 ];
 
 export async function testCommand(
@@ -82,10 +83,11 @@ export async function testCommand(
   }
 
   const content = await readFile(skillMdPath, "utf-8");
-  // the marker keeps a section that holds only code from looking empty
-  const prose = content.replace(CODE_BLOCK, "(code block)");
+  const frontmatter = /^---\r?\n([\s\S]*?)^---/my.exec(content); // y: only at the very start
+  // the frontmatter is left out: "#" starts a comment there. The marker keeps a section that holds only code from looking empty
+  const prose = content.slice(frontmatter?.[0].length ?? 0).replace(CODE_BLOCK, "(code block)");
   const lines = prose.split("\n");
-  const wordCount = content.split(/\s+/).length;
+  const wordCount = content.match(/\S+/g)?.length ?? 0;
 
   // 2. Check file size (token efficiency)
   results.push({
@@ -99,12 +101,11 @@ export async function testCommand(
   });
 
   // Agent Skills readers (Claude Code, Gemini CLI, Codex) find a skill by its frontmatter name and description.
-  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
   const hasFrontmatter =
     !!frontmatter &&
-    // the value sits on the same line or is indented below, so an empty key never borrows the next one
-    /^name:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(frontmatter[1]) &&
-    /^description:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(frontmatter[1]);
+    // as YAML reads it: the value follows a space or is indented below; empty quotes, null, ~ and a comment are no value
+    /^name:(?:[ \t]*(?:#.*)?\r?\n)*[ \t]+(?!(?:""|''|~|null)?[ \t]*(?:#.*)?\r?$)\S/m.test(frontmatter[1]) &&
+    /^description:(?:[ \t]*(?:#.*)?\r?\n)*[ \t]+(?!(?:""|''|~|null)?[ \t]*(?:#.*)?\r?$)\S/m.test(frontmatter[1]);
   results.push({
     name: "Has frontmatter (name, description)",
     passed: hasFrontmatter,
@@ -173,9 +174,9 @@ export async function testCommand(
   }
 
   // 7. Check for no hardcoded paths
-  // a web address, or a relative path (./tmp/x, src/home/x), is not a path from one machine
+  // a web address, or a relative path (./tmp/x, app/[id]/home/x, runs/<name>/tmp/x), is not a path from one machine
   const localText = content.replace(
-    /https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:[\w@.-]+\/)*/g,
+    /https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:(?:[\w@.$*-]|\[+[^\s[\]/]+\]+|\([^\s()/]+\)|\{[^\s{}/]+\}|<[^\s<>/]+>)+\/)*/g,
     "",
   );
   const hardcodedPaths = /\/(Users|home|var|tmp)\/[a-zA-Z]/g.test(localText);
@@ -191,8 +192,8 @@ export async function testCommand(
   // 8. Check skill name is in filename or title
   const dirName = basename(skillDir);
   const title = lines
-    .find((l) => /^#\s+/.test(l))
-    ?.replace(/^#\s+/, "")
+    .find((l) => /^ {0,3}#\s+\S/.test(l))
+    ?.replace(/^ {0,3}#\s+/, "")
     .trim();
   results.push({
     name: "Consistent naming",

@@ -42,7 +42,7 @@ interface JsonRpcRequest {
 
 interface JsonRpcResponse {
   jsonrpc: "2.0";
-  id: string | number;
+  id: string | number | null;
   result?: unknown;
   error?: { code: number; message: string; data?: unknown };
 }
@@ -132,10 +132,15 @@ async function toolInit(params: {
   template?: string;
   dir?: string;
 }): Promise<{ files: string[]; outputDir: string }> {
-  const { name, template = "basic", dir } = params;
+  const { name, dir } = params;
+  const template = params.template || "basic";
 
-  if (!/^[a-z][a-z0-9-]*$/.test(name)) {
+  // The type first: test() reads a missing name as the word "undefined", which is kebab-case.
+  if (typeof name !== "string" || !/^[a-z][a-z0-9-]*$/.test(name)) {
     throw new Error("name must be kebab-case (e.g. my-skill)");
+  }
+  if (!["basic", "advanced", "mcp"].includes(template)) {
+    throw new Error(`Unknown template "${template}". Use one of: basic, advanced, mcp.`);
   }
 
   // An empty dir means "not given": it must never scaffold over the working folder itself.
@@ -173,10 +178,11 @@ const CODE_BLOCK =
 
 function validateContent(content: string): CheckResult[] {
   const results: CheckResult[] = [];
-  // the marker keeps a section that holds only code from looking empty
-  const prose = content.replace(CODE_BLOCK, "(code block)");
+  const frontmatter = /^---\r?\n([\s\S]*?)^---/my.exec(content); // y: only at the very start
+  // the frontmatter is left out: "#" starts a comment there. The marker keeps a section that holds only code from looking empty
+  const prose = content.slice(frontmatter?.[0].length ?? 0).replace(CODE_BLOCK, "(code block)");
   const lines = prose.split("\n");
-  const wordCount = content.split(/\s+/).length;
+  const wordCount = content.match(/\S+/g)?.length ?? 0;
 
   results.push({
     name: "Token efficiency",
@@ -186,12 +192,11 @@ function validateContent(content: string): CheckResult[] {
   });
 
   // Agent Skills readers (Claude Code, Gemini CLI, Codex) find a skill by its frontmatter name and description.
-  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
   const hasFrontmatter =
     !!frontmatter &&
-    // the value sits on the same line or is indented below, so an empty key never borrows the next one
-    /^name:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(frontmatter[1]) &&
-    /^description:[ \t]*(?:\r?\n[ \t]+)?(?!(?:""|'')[ \t]*\r?$)\S/m.test(frontmatter[1]);
+    // as YAML reads it: the value follows a space or is indented below; empty quotes, null, ~ and a comment are no value
+    /^name:(?:[ \t]*(?:#.*)?\r?\n)*[ \t]+(?!(?:""|''|~|null)?[ \t]*(?:#.*)?\r?$)\S/m.test(frontmatter[1]) &&
+    /^description:(?:[ \t]*(?:#.*)?\r?\n)*[ \t]+(?!(?:""|''|~|null)?[ \t]*(?:#.*)?\r?$)\S/m.test(frontmatter[1]);
   results.push({
     name: "Has frontmatter (name, description)",
     passed: hasFrontmatter,
@@ -201,18 +206,19 @@ function validateContent(content: string): CheckResult[] {
       : "Missing YAML frontmatter with name and description: agents use them to find the skill",
   });
 
+  // the words sit on the heading's own line, so an empty heading never borrows the next line
   for (const { pattern, name: sName } of [
-    { pattern: /^#\s+.+/m, name: "Title (H1 heading)" },
-    { pattern: /^ {0,3}##+\s*(When|Trigger)/im, name: "Trigger section" },
-    { pattern: /^ {0,3}##+\s*(Steps|How|Process|Action)/im, name: "Steps/Action section" },
+    { pattern: /^ {0,3}#[^\S\r\n]+\S/m, name: "Title (H1 heading)" },
+    { pattern: /^ {0,3}##+[^\S\r\n]*(When|Trigger)/im, name: "Trigger section" },
+    { pattern: /^ {0,3}##+[^\S\r\n]*(Steps|How|Process|Action)/im, name: "Steps/Action section" },
   ]) {
     const found = pattern.test(prose);
     results.push({ name: `Has ${sName}`, passed: found, severity: "error", message: found ? `Found` : `Missing` });
   }
 
   for (const { pattern, name: sName } of [
-    { pattern: /^ {0,3}##+\s*(Example|Usage)/im, name: "Example/Usage section" },
-    { pattern: /^ {0,3}##+\s*(Output|Result|Format)/im, name: "Output format section" },
+    { pattern: /^ {0,3}##+[^\S\r\n]*(Example|Usage)/im, name: "Example/Usage section" },
+    { pattern: /^ {0,3}##+[^\S\r\n]*(Output|Result|Format)/im, name: "Output format section" },
   ]) {
     const found = pattern.test(prose);
     results.push({ name: `Has ${sName}`, passed: found, severity: "warning", message: found ? `Found` : `Consider adding` });
@@ -234,8 +240,8 @@ function validateContent(content: string): CheckResult[] {
     message: emptyHeadings.length === 0 ? "All sections have content" : `${emptyHeadings.length} empty section(s)`,
   });
 
-  // a web address, or a relative path (./tmp/x, src/home/x), is not a path from one machine
-  const localText = content.replace(/https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:[\w@.-]+\/)*/g, "");
+  // a web address, or a relative path (./tmp/x, app/[id]/home/x, runs/<name>/tmp/x), is not a path from one machine
+  const localText = content.replace(/https?:\/\/[^\s)\]"'`<>,|]+|(?<![\w@./~$-])[\w@.][\w@.-]*\/(?:(?:[\w@.$*-]|\[+[^\s[\]/]+\]+|\([^\s()/]+\)|\{[^\s{}/]+\}|<[^\s<>/]+>)+\/)*/g, "");
   const hardcodedPaths = /\/(Users|home|var|tmp)\/[a-zA-Z]/g.test(localText);
   results.push({
     name: "No hardcoded paths",
@@ -343,8 +349,8 @@ async function handleRequest(req: JsonRpcRequest): Promise<JsonRpcResponse> {
       });
     }
 
-    // notifications (no response needed — return empty result)
-    if (req.method.startsWith("notifications/")) {
+    // the MCP spec: a ping gets an empty result
+    if (req.method === "ping") {
       return respond({});
     }
 
@@ -364,20 +370,26 @@ async function main() {
 
   // Requests still being answered when stdin closes (a piped client) must get their reply first.
   const pending = new Set<Promise<void>>();
+  const send = (response: JsonRpcResponse): void => {
+    process.stdout.write(JSON.stringify(response) + "\n");
+  };
   const onLine = (line: string): void => {
     const trimmed = line.trim();
     if (!trimmed) return;
     const work = (async () => {
+      // JSON-RPC 2.0: a line that is no request gets an error too, or its sender waits for ever
+      let req: JsonRpcRequest | null;
       try {
-        const req = JSON.parse(trimmed) as JsonRpcRequest;
-        const response = await handleRequest(req);
-        // Only send responses for requests (id present), not notifications
-        if (req.id !== undefined) {
-          process.stdout.write(JSON.stringify(response) + "\n");
-        }
+        req = JSON.parse(trimmed) as JsonRpcRequest | null;
       } catch {
-        // Malformed JSON — ignore (MCP spec allows silent drop)
+        return send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
       }
+      if (typeof req?.method !== "string") {
+        return send({ jsonrpc: "2.0", id: req?.id ?? null, error: { code: -32600, message: "Invalid Request" } });
+      }
+      const response = await handleRequest(req);
+      // Only send responses for requests (id present), not notifications
+      if (req.id !== undefined) send(response);
     })();
     pending.add(work);
     void work.finally(() => pending.delete(work));

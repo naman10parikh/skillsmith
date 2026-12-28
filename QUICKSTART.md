@@ -27,7 +27,7 @@ code through npx.
 git clone https://github.com/naman10parikh/skillsmith
 cd skillsmith
 pnpm install               # also builds dist/
-pnpm test                  # 25 unit tests
+pnpm test                  # unit tests
 pnpm eval                  # the golden evals
 node dist/index.js --help  # run the built CLI
 ```

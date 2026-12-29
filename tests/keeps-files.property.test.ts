@@ -7,6 +7,7 @@ import { afterAll, afterEach, expect, it, vi } from "vitest";
 import { CATALOG } from "../src/catalog.js";
 import { initCommand } from "../src/commands/init.js";
 import { installCommand } from "../src/commands/install.js";
+import { writeNewFiles } from "../src/new-files.js";
 import { getAdvancedTemplate, getBasicTemplate, getMcpTemplate } from "../src/templates/index.js";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "skillsmith-keeps-")));
@@ -36,6 +37,13 @@ function files(dir: string): Record<string, string> {
   const names = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
   return Object.fromEntries(names.map((f) => join(f.parentPath, f.name)).sort().map((path) => [path.slice(dir.length + 1), readFileSync(path, "utf8")]));
 }
+
+it("a plain file where a folder must go stops everything before the first file is written", async () => {
+  const dir = join(root, "plain-file");
+  mkdirSync(dir), writeFileSync(join(dir, "evals"), "mine");
+  await expect(writeNewFiles(dir, { "SKILL.md": "a", "evals/one.json": "b" })).rejects.toThrow(/nothing was written/);
+  expect(files(dir)).toEqual({ evals: "mine" });
+});
 
 it("init, install and skillsmith_init write all their files or none, and never change one that is there", async () => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);

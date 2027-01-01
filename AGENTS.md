@@ -76,9 +76,9 @@ node dist/index.js test skills/write-a-skill --strict
 ```
 
 Never claim a `src/` change works until `pnpm build && pnpm test && pnpm eval` are green and you have
-run the real command on a real skill. The unit tests do not import the validator: they repeat its
-rules inline, so they stay green when it breaks. Only `pnpm eval` proves a validator change, and it
-runs `dist/`, so build first.
+run the real command on a real skill. `tests/test-command.test.ts` does not import the
+validator: it repeats the rules inline, so it stays green when the validator breaks. `tests/rules.property.test.ts`
+imports it and checks that the CLI, the MCP server and the hook agree. `pnpm eval` runs `dist/`, so build first.
 
 Users install straight from GitHub, so what is on `main` is what they get. After a push to `main`, wait for
 CI to pass, then run `npx -y -p github:naman10parikh/skillsmith skillsmith --help`. Pushing a `v*` tag makes a

@@ -53,7 +53,7 @@ destructive commands and hidden text), plus two general ones: `performance-analy
 
 | Path | What lives here |
 | --- | --- |
-| `src/index.ts`, `src/commands/` | The CLI: one file per command. `src/commands/test.ts` holds the validator. |
+| `src/index.ts`, `src/commands/` | The CLI: one file per command, except `mcp`. `src/commands/test.ts` holds the validator. |
 | `src/templates/` | The basic, advanced and mcp scaffolds `init` writes. |
 | `src/catalog.ts` | The built-in starter catalog, the one list `list`, `install` and `skillsmith_list` read. |
 | `src/mcp/server.ts`, `src/mcp/registry.ts` | The MCP server (its own copy of the validator) and the registry contract (not live). |
@@ -68,7 +68,7 @@ destructive commands and hidden text), plus two general ones: `performance-analy
 ## Build, test, run
 
 ```bash
-pnpm install      # Node >= 18; also builds dist/ (the prepare script)
+pnpm install      # Node >= 22.19 (e2b asks for it); also builds dist/ (the prepare script)
 pnpm test         # unit tests
 pnpm eval         # 30 golden evals against the built CLI, MCP server and hook
 pnpm improve      # the self-improvement loop; writes logs/improve/latest.md
@@ -96,7 +96,7 @@ GitHub release.
   E1 and E2 enforce it.
 - **No dead ends for agents.** A generated or installed skill never tells an agent to follow
   instructions from a source nobody controls, and never names a command the CLI does not have.
-- **Honest about the registry.** `publish` and `install` work against a built-in catalog until the
+- **Honest about the registry.** `install` uses a built-in catalog and `publish` uploads nothing until the
   shared registry exists. Do not describe it as live.
 
 ## What not to do
